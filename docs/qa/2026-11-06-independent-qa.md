@@ -329,3 +329,16 @@ this order after seeing a first version whose page 1 was a picture of the Setup 
 sets the flag, then lands on the Setup sheet if the blocker needs attention, otherwise selects
 Block Lists. Reopen from Security → App → "Show the tour…". Checked: 313 tests pass, release
 build, app relaunched on this Mac with the flag unset. Live look at the three pages: Newgen.
+
+### Animated demos and an unlock-mode page (build 13)
+
+2026-11-27, after Newgen said the static previews looked like clickable UI and asked for
+"a video of the UI being navigated": the two previews are replaced by looping scripted demos
+and a third page explains the unlock modes. `DemoStage` draws the content hit-test-free with a
+`DemoCursor` on top (SF `cursorarrow`, click pulse); controls are tagged `.demoTarget("id")`
+through an `anchorPreference`, and the script moves the cursor to them by name. Block list:
+click +, type Distractions, add youtube.com and reddit.com. Schedule: click the dashed row,
+type Evenings, set 21:00–23:00, flip the switch. Unlock modes: cursor steps the segmented
+picker through Friction (compact `CaptchaText` card) and Impossible (`RemoveButton(locked:)`,
+`ProtectionBadge`) and back. A Demo badge with a replay button sits top-right. 313 tests pass;
+installed on this Mac with `tour.seen` reset. Visual check of the three loops: Newgen.

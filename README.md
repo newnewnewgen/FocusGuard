@@ -29,9 +29,10 @@ switches live under **Security → App**. **Not now** closes it without installi
 and the sheet only reopens on its own when something changes or the app is relaunched. Ad-hoc
 signed; requires macOS 15.
 
-When the Setup sheet closes for the first time, a two-page **tour** shows the next steps: make
-a block list, make a schedule. Each page is a live picture of the real controls. **Done** or
-**Skip** closes it and opens Block Lists. The tour shows once. **Security → App → Show the
+When the Setup sheet closes for the first time, a three-page **tour** shows the next steps: make
+a block list, make a schedule, and what the three unlock modes do. Each page is a short looping
+demo: the real controls, driven by an animated cursor. Nothing on a demo is clickable. **Done**
+or **Skip** closes it and opens Block Lists. The tour shows once. **Security → App → Show the
 tour…** opens it again.
 
 After rebuilding, `ditto` the new bundle over the old one and reopen the app. If the daemon
