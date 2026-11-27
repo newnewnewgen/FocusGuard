@@ -37,12 +37,19 @@ public enum ChromeUserImport {
         try PropertyListSerialization.data(fromPropertyList: [key: patterns], format: .xml, options: 0)
     }
 
-    /// Whether a plist (any format) holds the key; nil when it is not a plist dictionary.
-    public static func blocklistPresent(in data: Data) -> Bool? {
+    /// The key's value in a plist (any format): `.some(nil)` when the key is absent, nil when
+    /// the data is not a plist dictionary. A value that is not an array of strings reads as
+    /// absent: Chrome would ignore it too.
+    public static func blocklist(in data: Data) -> [String]?? {
         guard let plist = (try? PropertyListSerialization.propertyList(from: data, format: nil)) as? [String: Any] else {
             return nil
         }
-        return plist[key] != nil
+        return .some(plist[key] as? [String])
+    }
+
+    /// Whether a plist holds a non-empty list under the key; nil when it is not a plist dictionary.
+    public static func blocklistPresent(in data: Data) -> Bool? {
+        blocklist(in: data).map { ($0 ?? []).isEmpty == false }
     }
 }
 

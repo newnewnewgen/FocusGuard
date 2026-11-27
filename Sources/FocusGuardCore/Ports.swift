@@ -52,7 +52,8 @@ public protocol ChromePolicyWriter {
     /// Make the key equal `patterns` (never empty) and update the record. nil on success,
     /// otherwise a short reason for the status line.
     func apply(patterns: [String]) -> String?
-    /// Remove the key and the record. nil on success.
+    /// Leave the key holding an empty list in both domains (Chrome reloads on a written value
+    /// and ignores a removed key) and remove the record. nil on success.
     func clear() -> String?
     /// For the status line only: nothing is skipped when Chrome is absent.
     var chromeInstalled: Bool { get }

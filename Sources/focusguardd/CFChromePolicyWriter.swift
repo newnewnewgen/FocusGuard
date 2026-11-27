@@ -15,7 +15,11 @@ import SystemConfiguration
 ///
 /// Both domains are written, as decided by `scripts/probe-chrome-policy.sh` on 2026-11-11: Chrome
 /// picks up a key *added* to the system file within 15 s but does not notice its *removal* within
-/// 60 s, so the system domain alone would start windows on time and never end them. The console
+/// 60 s, so the system domain alone would start windows on time and never end them. The same
+/// holds for the user domain (seen live on 2026-11-21: both keys deleted at window end, Chrome
+/// still blocking 95 minutes later; an empty list written to the user domain unblocked it within
+/// seconds). So `clear` never deletes the key: it writes an **empty list** to both domains, which
+/// Chrome treats as a change and reloads. An empty list counts as absent everywhere below. The console
 /// user's domain (`~/Library/Preferences/com.google.Chrome.plist`, which Chrome watches live) is
 /// therefore mirrored, as that user: cfprefsd keys the user domain by uid, so the daemon writes
 /// the patterns to `Paths.chromeUserImport` and runs
@@ -72,9 +76,12 @@ struct CFChromePolicyWriter: ChromePolicyWriter {
     }
 
     /// The system domain only (the foreign-key rule's input): a user's own copy of the key in
-    /// their domain is not a reason to refuse the durable one, which they cannot set.
+    /// their domain is not a reason to refuse the durable one, which they cannot set. An empty
+    /// list is what `clear` leaves behind, so it is "absent"; any other value is someone's.
     func keyIsPresent() -> Bool {
-        CFPreferencesCopyValue(Self.key, Self.domain, kCFPreferencesAnyUser, kCFPreferencesAnyHost) != nil
+        guard let value = CFPreferencesCopyValue(Self.key, Self.domain, kCFPreferencesAnyUser, kCFPreferencesAnyHost) else { return false }
+        if let array = value as? [Any] { return !array.isEmpty }
+        return true
     }
 
     /// The console user's plist, read directly (no process spawn; `defaults` flushes it at once
@@ -129,7 +136,7 @@ struct CFChromePolicyWriter: ChromePolicyWriter {
         if Self.alsoWritesUserDomain, let console, let reason = importUserDomain(patterns, uid: console.uid) { return reason }
         var stale: uid_t?
         for uid in others {
-            guard let reason = deleteUserDomain(uid: uid) else { continue }
+            guard let reason = importUserDomain([], uid: uid) else { continue }
             if stale == nil { stale = uid }
             if Self.shouldLogStale(uid: uid) {
                 let who = previousUser?.uid == uid ? "\(previousUser!.name) (#\(uid))" : "#\(uid)"
@@ -144,13 +151,14 @@ struct CFChromePolicyWriter: ChromePolicyWriter {
     }
 
     /// The record goes last here, for the same reason: while any copy of the key may still be
-    /// ours, the record must say so. The user copy is removed from the domain the record names
-    /// (the console user's for a record from before the field existed) and from a stale mirror
-    /// the record remembers, and the record is kept — retried next tick — until a bounded read
-    /// of each user's plist shows the key gone.
+    /// ours, the record must say so. Both domains get an **empty list**, not a delete: Chrome
+    /// reloads on a written value and ignores a removed key (header). The user copy is emptied
+    /// in the domain the record names (the console user's for a record from before the field
+    /// existed) and in a stale mirror the record remembers, and the record is kept — retried
+    /// next tick — until each import has succeeded.
     func clear() -> String? {
         if let held = Self.heldReason() { return held }
-        CFPreferencesSetValue(Self.key, nil, Self.domain, kCFPreferencesAnyUser, kCFPreferencesAnyHost)
+        CFPreferencesSetValue(Self.key, [] as CFArray, Self.domain, kCFPreferencesAnyUser, kCFPreferencesAnyHost)
         guard CFPreferencesSynchronize(Self.domain, kCFPreferencesAnyUser, kCFPreferencesAnyHost) else {
             return "CFPreferencesSynchronize failed for the system domain"
         }
@@ -163,7 +171,7 @@ struct CFChromePolicyWriter: ChromePolicyWriter {
             // Neither a recorded user nor a console user: nothing was mirrored, nothing to remove.
             if targets.isEmpty, let console = Self.consoleUser() { targets.append(console.uid) }
             for uid in targets {
-                if let reason = deleteUserDomain(uid: uid) { return reason }
+                if let reason = importUserDomain([], uid: uid) { return reason }
             }
         }
         if unlink(Paths.chromePolicy) != 0, errno != ENOENT { return "could not remove \(Paths.chromePolicy)" }
@@ -284,7 +292,14 @@ struct CFChromePolicyWriter: ChromePolicyWriter {
             _ = Self.userPlist.shouldLog(refusal: nil)
             if let known = Self.userPlist.lookup(uid: uid, stamp: file.stamp) { return known ? .present : .absent }
             // Not a plist at all: Chrome cannot read it either, so the key is as good as absent.
-            let present = ChromeUserImport.blocklistPresent(in: file.data) ?? false
+            // Present means "holds what we wrote": an empty list (what `clear` leaves, or a
+            // user emptying it to get past a window) and a list of other patterns both call
+            // for a re-assert.
+            let expected = recordedPatterns().map(Set.init)
+            let present: Bool = {
+                guard let held = ChromeUserImport.blocklist(in: file.data) ?? nil, !held.isEmpty else { return false }
+                return expected.map { Set(held) == $0 } ?? true
+            }()
             Self.userPlist.remember(uid: uid, stamp: file.stamp, present: present)
             return present ? .present : .absent
         }
@@ -308,27 +323,6 @@ struct CFChromePolicyWriter: ChromePolicyWriter {
             Self.userPlist.forget()
             Self.succeeded()
             return nil
-        }
-    }
-
-    /// `defaults delete` as the user, then proof: exit 1 means both "already absent" and
-    /// "failed", so the user's plist is read (bounded) and the key must be gone. nil on success.
-    private func deleteUserDomain(uid: uid_t) -> String? {
-        let exit: Spawn.Exit
-        switch Self.runDefaults(uid: uid, ["delete", "com.google.Chrome", "URLBlocklist"], label: "defaults delete") {
-        case .failure(let held): return held.reason
-        case .success(let e): exit = e
-        }
-        Self.userPlist.forget()
-        let detail = "defaults delete exited \(exit.status)\(exit.stderr.map { ": " + $0 } ?? "")"
-        switch userCopy(uid: uid) {
-        case .absent:
-            Self.succeeded()
-            return nil
-        case .present:
-            return Self.failed("user copy still holds URLBlocklist (\(detail))")
-        case .unknown:
-            return Self.failed("cannot verify the user copy is gone (\(detail))")
         }
     }
 

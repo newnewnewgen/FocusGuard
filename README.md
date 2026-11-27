@@ -122,17 +122,19 @@ including ones typed by hand in an earlier version. A pattern with no path
 covers every page of that host; Chrome matches a path as a literal prefix with no wildcards, so a
 trailing `/*` (which would match nothing) is dropped when you add one. While a window with
 Chrome patterns is active the daemon writes them to Chrome's policy preference; Chrome shows
-those pages as blocked by an administrator. When the window ends the key is removed. Other
+those pages as blocked by an administrator. When the window ends the list is emptied. Other
 browsers are not affected. If something else has already set `URLBlocklist` in
 `/Library/Preferences/com.google.Chrome.plist`, FocusGuard leaves it alone and the Security tab
 says so.
 
-Chrome picks up a key added to that system-level file but does not notice its removal, so the
-daemon writes both copies: the system copy in `/Library/Preferences/com.google.Chrome.plist`
+Chrome reloads its policy when a value is written and ignores a key that is merely removed, so
+the daemon never deletes the key: at window end it writes an empty list to both copies (an
+empty `URLBlocklist` is what a clean state looks like). It writes both copies because the system copy in `/Library/Preferences/com.google.Chrome.plist`
 (root-only to change) is the durable one, and a copy in your own Chrome preferences
 (`~/Library/Preferences/com.google.Chrome.plist`, written as you) is the one Chrome watches.
-You can delete your copy without a password; the daemon puts it back on its next tick, within
-30 s (2 s while an app block is active), and Chrome keeps reading the system copy in between.
+You can delete or empty your copy without a password; the daemon puts the patterns back on its
+next tick, within 30 s (2 s while an app block is active), and Chrome keeps reading the system
+copy in between.
 Which user holds the copy is recorded in `/var/db/FocusGuard/chrome-policy.json`, so it is
 removed from the same account when the window ends. With nobody logged in there is nothing to
 mirror and the system copy alone is in place.
@@ -153,8 +155,9 @@ mirror and the system copy alone is in place.
   to `/Library/Preferences/com.google.Chrome.plist` (root-only, the durable copy) and mirrored
   into the logged-in user's own Chrome preferences as that user, with `defaults import` (the
   copy Chrome watches live). Written only when the active pattern set changes, and again when
-  the user copy has gone missing: within 2 s while an app block is active, otherwise within
-  30 s. A window boundary reaches Chrome within about 30 s (the daemon's idle tick, then
+  the user copy has gone missing or no longer holds the patterns: within 2 s while an app block
+  is active, otherwise within 30 s. At window end both copies are set to an empty list, never
+  deleted: Chrome reloads on a written value and ignores a removed key. A window boundary reaches Chrome within about 30 s (the daemon's idle tick, then
   Chrome's own policy refresh of a few seconds). An ownership record in
   `/var/db/FocusGuard/chrome-policy.json` names the patterns and the user whose copy mirrors
   them, so a restarted daemon never removes a key it did not write, and removes the mirror from
@@ -195,8 +198,8 @@ button; use the script. Your lists and schedule stay in `config.json`. Nothing e
 - Keyword rules see site names only; a page about manga on a site whose name does not match is not caught.
 - A resolver on 127.0.0.1 (NextDNS, AdGuard Home, dnscrypt-proxy) sends the Mac's queries over
   `lo0`, which is not watched, so keyword learning does not work with a local resolver.
-- Chrome pages: the user-domain copy of the policy can be deleted without a password, and is
-  re-asserted within 30 s (2 s while an app block is active). A determined loop can keep
+- Chrome pages: the user-domain copy of the policy can be deleted or emptied without a password,
+  and is re-asserted within 30 s (2 s while an app block is active). A determined loop can keep
   deleting it, which the hosts region cannot suffer; the root-owned system copy stays.
 - Chrome pages cover Google Chrome only. Brave, Edge, Arc and Vivaldi use the same policy under
   other preference domains (a follow-up); Safari and Firefox have no equivalent without a profile.

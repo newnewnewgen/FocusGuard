@@ -1,5 +1,5 @@
 #!/bin/bash
-# Live acceptance for Chrome pages (chrome pages spec §8). Needs the installed 0.7.0 daemon, no
+# Live acceptance for Chrome pages (chrome pages spec §8). Needs the installed 0.7.1 daemon, no
 # password, Google Chrome running, and you at the keyboard: the script can read the policy
 # preference but cannot see what Chrome shows, so it asks. Puts the two News Feed Eradicator
 # patterns in a window active now and checks the preference follows the window in both domains
@@ -21,13 +21,15 @@ ask() { local a; while :; do read -r -p "$1 [y/n] " a </dev/tty; case "$a" in y|
 # The system-domain plist is world-readable; `defaults read` by path needs no root. The user
 # domain is your own: `defaults read com.google.Chrome` is the copy Chrome watches live.
 sys_has() { defaults read "$SYS" URLBlocklist 2>/dev/null | grep -qF -- "$1"; }
-sys_absent() { ! defaults read "$SYS" URLBlocklist >/dev/null 2>&1; }
+# "Cleared" is absent or an empty list: the daemon leaves an empty list behind on purpose, since
+# Chrome reloads on a written value and ignores a removed key (2026-11-21).
+sys_absent() { [ -z "$(defaults read "$SYS" URLBlocklist 2>/dev/null | tr -d '\n ()')" ]; }
 user_has() { defaults read com.google.Chrome URLBlocklist 2>/dev/null | grep -qF -- "$1"; }
-user_absent() { ! defaults read com.google.Chrome URLBlocklist >/dev/null 2>&1; }
+user_absent() { [ -z "$(defaults read com.google.Chrome URLBlocklist 2>/dev/null | tr -d '\n ()')" ]; }
 user_domain() { defaults read com.google.Chrome URLBlocklist 2>/dev/null | tr -d '\n ' || echo absent; }
 
 [ -f "$STATUS" ] || { echo "the daemon is not installed (no $STATUS)"; exit 1; }
-[ "$(field version)" = 0.7.0 ] || { echo "installed daemon is $(field version), not 0.7.0: update it from the app's Status tab first"; exit 1; }
+[ "$(field version)" = 0.7.1 ] || { echo "installed daemon is $(field version), not 0.7.1: update it from the app's Status tab first"; exit 1; }
 # Every write below is a proposal the daemon may refuse: under an Impossible window of your own
 # config it would be held, and nothing here would be exercised.
 source=$(field source)
@@ -121,7 +123,7 @@ check "status still applied (2 patterns" 'field chrome | grep -q "^applied (2 pa
 echo "--- window end: a window already over ($ostart-$oend) removes the key"
 write "$BOTH" basic over "$ostart" "$oend"
 check "daemon adopted the over window within a tick (hosts region released)" 'released both'
-check "URLBlocklist removed from the user domain in the same tick" 'wait_for user_absent 5'
+check "URLBlocklist emptied in the user domain in the same tick" 'wait_for user_absent 5'
 check "and from the system domain" 'sys_absent'
 # status.json is written after the tick's writes land: allow a few seconds for both.
 check "status is off" 'wait_for "[ \"\$(field chrome)\" = off ]" 5'

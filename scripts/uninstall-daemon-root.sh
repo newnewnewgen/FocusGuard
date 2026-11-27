@@ -27,6 +27,8 @@ rm -f "/Library/LaunchDaemons/$LABEL.plist" "/Library/PrivilegedHelperTools/$LAB
 # mirror the daemon could not remove when the console user changed: removed here too.
 record=/var/db/FocusGuard/chrome-policy.json
 if [ -f "$record" ]; then
+    # An empty list first: Chrome reloads on a written value and ignores a removed key.
+    defaults write /Library/Preferences/com.google.Chrome URLBlocklist -array 2>/dev/null || true
     defaults delete /Library/Preferences/com.google.Chrome URLBlocklist 2>/dev/null || true
     target_uid=$(/usr/bin/python3 -c 'import json,sys
 r=json.load(open(sys.argv[1]))
@@ -44,6 +46,7 @@ print(int(u) if isinstance(u,int) and u>0 else "")' "$record" 2>/dev/null || tru
     fi
     for uid in ${target_uid:-} ${stale_uid:-}; do
         [ "$uid" != 0 ] && [ "$uid" != "${done_uid:-}" ] || continue
+        launchctl asuser "$uid" sudo -n -H -u "#$uid" defaults write com.google.Chrome URLBlocklist -array 2>/dev/null || true
         launchctl asuser "$uid" sudo -n -H -u "#$uid" defaults delete com.google.Chrome URLBlocklist 2>/dev/null || true
         done_uid=$uid
     done

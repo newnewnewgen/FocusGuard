@@ -68,6 +68,14 @@ final class ChromePolicyFilesTests: XCTestCase {
     func testBlocklistPresentReadsAnyPlistFormat() throws {
         let xml = try ChromeUserImport.plistData(patterns: ["a"])
         XCTAssertEqual(ChromeUserImport.blocklistPresent(in: xml), true)
+        XCTAssertEqual(ChromeUserImport.blocklist(in: xml), ["a"])
+        // An empty list is what `clear` leaves behind and what a user might write to get past
+        // a window: it reads as absent so the daemon re-asserts.
+        let empty = try ChromeUserImport.plistData(patterns: [])
+        XCTAssertEqual(ChromeUserImport.blocklistPresent(in: empty), false)
+        XCTAssertEqual(ChromeUserImport.blocklist(in: empty), .some([]))
+        let wrongType = try PropertyListSerialization.data(fromPropertyList: ["URLBlocklist": "x"], format: .xml, options: 0)
+        XCTAssertEqual(ChromeUserImport.blocklistPresent(in: wrongType), false)
         let binary = try PropertyListSerialization.data(fromPropertyList: ["Other": 1], format: .binary, options: 0)
         XCTAssertEqual(ChromeUserImport.blocklistPresent(in: binary), false)
         XCTAssertNil(ChromeUserImport.blocklistPresent(in: Data("garbage".utf8)))

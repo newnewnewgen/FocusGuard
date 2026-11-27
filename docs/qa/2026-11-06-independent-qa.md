@@ -301,3 +301,19 @@ top-level `"unlockMode":"impossible"` now), then the migration by eye — the us
 `config.json` carried `"unlockMode":"impossible"` on its one enabled window before the update,
 so the Security tab should show Impossible after it and `focusguardd check` should print
 `lock: impossible until …` during the window.
+
+
+## Chrome policy at window end: empty list, not delete (0.7.1)
+
+2026-11-21 21:35, in the 20:00–22:00 gap with the 0.7.0 daemon: `status.json` `chrome off`,
+`URLBlocklist` absent from both preference files, record gone — the daemon had cleared everything
+at 20:00 — yet a new tab to `chrome://extensions` still showed "Your organization doesn't allow
+you to view this site" 95 minutes later. Chrome ignores a removed key (the 2026-11-11 probe
+showed this for the system domain; this run shows it for the user domain too). Writing an
+empty `URLBlocklist` array to the user domain (`defaults write com.google.Chrome URLBlocklist
+-array`, no password) unblocked the page within seconds, confirmed by Newgen. 0.7.1 therefore
+never deletes the key: `clear` writes an empty list to both domains; an empty list reads as
+absent for the foreign-key rule and for the user-copy check, and the user copy counts as present
+only when it holds the recorded patterns, so emptying or editing it is re-asserted like deleting
+it. `scripts/verify-chrome.sh` treats absent-or-empty as cleared. Needs the 0.7.1 daemon; the
+window-end step of the scripted run is still owed.
