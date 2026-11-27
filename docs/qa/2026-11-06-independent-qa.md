@@ -317,3 +317,13 @@ absent for the foreign-key rule and for the user-copy check, and the user copy c
 only when it holds the recorded patterns, so emptying or editing it is re-asserted like deleting
 it. `scripts/verify-chrome.sh` treats absent-or-empty as cleared. Needs the 0.7.1 daemon; the
 window-end step of the scripted run is still owed.
+
+## Onboarding tour (0.8.0 app, daemon unchanged at 0.7.1)
+
+2026-11-27: `OnboardingTour` sheet, three pages (set up the blocker, make a block list, make a
+schedule), each a hit-test-free preview built from the real views (`SetupRow`, `AddRow`,
+`GhostWindowRow`, the window-row controls). Shown when the settings window opens and
+`tour.seen` (UserDefaults) is unset; `presentSetupIfNeeded` waits while it is up. Done or Skip
+sets the flag, then lands on the Setup sheet if the blocker needs attention, otherwise selects
+Block Lists. Reopen from Security → App → "Show the tour…". Checked: 313 tests pass, release
+build, app relaunched on this Mac with the flag unset. Live look at the three pages: Newgen.

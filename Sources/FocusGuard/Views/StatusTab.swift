@@ -72,6 +72,7 @@ struct SecurityTab: View {
                 }
                 HStack {
                     Spacer()
+                    Button("Show the tour…") { model.tourPresented = true }.buttonStyle(.link)
                     Button("Setup…") { model.setupSheetPresented = true }.buttonStyle(.link)
                 }
             }

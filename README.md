@@ -21,7 +21,12 @@ Apple Developer account, negligible battery cost. Design:
     ditto build/FocusGuard.app /Applications/FocusGuard.app
     open /Applications/FocusGuard.app
 
-The window opens with the **Setup** sheet. Click **Install protection…** and type your password
+The first time the window opens, a three-page **tour** shows how to get started: install the
+background blocker, make a block list, make a schedule. Each page is a live picture of the
+real controls. **Done** or **Skip** closes it. The tour shows once. **Security → App → Show the
+tour…** opens it again.
+
+The window then opens with the **Setup** sheet. Click **Install protection…** and type your password
 once: that installs the daemon as root-owned files (`/Library/PrivilegedHelperTools/` and
 `/Library/LaunchDaemons/`) and adds FocusGuard to your login items. The sheet closes by itself
 once the blocker is green; **Security → Setup…** brings it back. The login-item and Dock

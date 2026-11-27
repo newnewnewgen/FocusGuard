@@ -37,6 +37,8 @@ final class AppModel {
     /// The Setup sheet is up (`SetupSheet.swift`). Set by `presentSetupIfNeeded()` and by
     /// Status → "Setup…"; cleared by the sheet's Done / Not now buttons or its auto-close.
     var setupSheetPresented = false
+    /// The onboarding tour sheet. While it is up the Setup sheet waits (one sheet at a time).
+    var tourPresented = false
     /// The install flags as they were when the user clicked "Not now" on the Setup sheet.
     /// `presentSetupIfNeeded()` stays quiet while they are unchanged (`SetupNeed.shouldPresent`).
     /// In memory only, so a relaunch shows the sheet again; Status keeps its orange row meanwhile.
@@ -258,7 +260,7 @@ final class AppModel {
     /// `setupSheetPresented` sticks true, so the Setup sheet never shows again. The challenge's
     /// `onDismiss` re-runs this so a deferred setup still shows.
     func presentSetupIfNeeded() {
-        guard pendingChallenge == nil else { return }
+        guard pendingChallenge == nil, !tourPresented else { return }
         installer.refresh()
         if SetupNeed.shouldPresent(flags: installer.setupFlags, snoozed: setupSnoozedFor) {
             setupSheetPresented = true

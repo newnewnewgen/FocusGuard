@@ -78,10 +78,23 @@ struct SetupSheet: View {
     }
 
     private func row(done: Bool, _ title: String, detail: String? = nil) -> some View {
-        row(done: done, title, detail: detail) { EmptyView() }
+        SetupRow(done: done, title: title, detail: detail) { EmptyView() }
     }
 
-    private func row<Action: View>(done: Bool, _ title: String, detail: String?, @ViewBuilder action: () -> Action) -> some View {
+    private func row<Action: View>(done: Bool, _ title: String, detail: String?, @ViewBuilder action: @escaping () -> Action) -> some View {
+        SetupRow(done: done, title: title, detail: detail, action: action)
+    }
+}
+
+/// One line of the Setup sheet: a check or an empty circle, the title and detail, and the
+/// action on the right. Also drawn by the onboarding tour's first page.
+struct SetupRow<Action: View>: View {
+    let done: Bool
+    let title: String
+    var detail: String? = nil
+    @ViewBuilder let action: () -> Action
+
+    var body: some View {
         HStack(alignment: .firstTextBaseline) {
             Image(systemName: done ? "checkmark.circle.fill" : "circle")
                 .foregroundStyle(done ? .green : .secondary)
