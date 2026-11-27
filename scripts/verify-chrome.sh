@@ -1,5 +1,5 @@
 #!/bin/bash
-# Live acceptance for Chrome pages (chrome pages spec §8). Needs the installed 0.7.1 daemon, no
+# Live acceptance for Chrome pages (chrome pages spec §8). Needs the installed 0.7.2 daemon, no
 # password, Google Chrome running, and you at the keyboard: the script can read the policy
 # preference but cannot see what Chrome shows, so it asks. Puts the two News Feed Eradicator
 # patterns in a window active now and checks the preference follows the window in both domains
@@ -29,7 +29,7 @@ user_absent() { [ -z "$(defaults read com.google.Chrome URLBlocklist 2>/dev/null
 user_domain() { defaults read com.google.Chrome URLBlocklist 2>/dev/null | tr -d '\n ' || echo absent; }
 
 [ -f "$STATUS" ] || { echo "the daemon is not installed (no $STATUS)"; exit 1; }
-[ "$(field version)" = 0.7.1 ] || { echo "installed daemon is $(field version), not 0.7.1: update it from the app's Status tab first"; exit 1; }
+[ "$(field version)" = 0.7.2 ] || { echo "installed daemon is $(field version), not 0.7.2: update it from the app's Status tab first"; exit 1; }
 # Every write below is a proposal the daemon may refuse: under an Impossible window of your own
 # config it would be held, and nothing here would be exercised.
 source=$(field source)

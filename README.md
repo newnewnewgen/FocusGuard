@@ -133,14 +133,18 @@ browsers are not affected. If something else has already set `URLBlocklist` in
 `/Library/Preferences/com.google.Chrome.plist`, FocusGuard leaves it alone and the Security tab
 says so.
 
-Chrome reloads its policy when a value is written and ignores a key that is merely removed, so
-the daemon never deletes the key: at window end it writes an empty list to both copies (an
-empty `URLBlocklist` is what a clean state looks like). It writes both copies because the system copy in `/Library/Preferences/com.google.Chrome.plist`
-(root-only to change) is the durable one, and a copy in your own Chrome preferences
-(`~/Library/Preferences/com.google.Chrome.plist`, written as you) is the one Chrome watches.
-You can delete or empty your copy without a password; the daemon puts the patterns back on its
-next tick, within 30 s (2 s while an app block is active), and Chrome keeps reading the system
-copy in between.
+Chrome re-reads its policy on a 15-minute timer, and otherwise only when the file
+`/Library/Managed Preferences/<you>/com.google.Chrome.plist` changes. So the daemon writes three
+places. The system copy in `/Library/Preferences/com.google.Chrome.plist` (root-only to change)
+is the durable one. A copy in your own Chrome preferences
+(`~/Library/Preferences/com.google.Chrome.plist`, written as you) is the one Chrome reads first.
+The Managed Preferences file is the trigger: it is written at window start and removed at window
+end, and Chrome reloads within about 5 s of either. If that file already holds something else
+(an MDM profile), the daemon leaves it alone and Chrome falls back to its 15-minute timer.
+At window end the two copies get an empty list, not a deleted key (an empty `URLBlocklist` is
+what a clean state looks like). You can delete or empty your copy without a password; the daemon
+puts the patterns back on its next tick, within 30 s (2 s while an app block is active), and
+Chrome keeps reading the system copy in between.
 Which user holds the copy is recorded in `/var/db/FocusGuard/chrome-policy.json`, so it is
 removed from the same account when the window ends. With nobody logged in there is nothing to
 mirror and the system copy alone is in place.

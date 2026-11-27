@@ -44,6 +44,18 @@ print(int(u) if isinstance(u,int) and u>0 else "")' "$record" 2>/dev/null || tru
             target_uid=$(id -u "$console_user" 2>/dev/null || true)
         fi
     fi
+    # The file Chrome watches for policy changes (/Library/Managed Preferences/<user>/…): only
+    # when it is ours, i.e. a plist whose single key is URLBlocklist. Anything else is an MDM's.
+    for login in $(/usr/bin/python3 -c 'import json,sys
+r=json.load(open(sys.argv[1])); n=r.get("name")
+print(n if isinstance(n,str) and n else "")' "$record" 2>/dev/null) $(stat -f %Su /dev/console 2>/dev/null); do
+        f="/Library/Managed Preferences/$login/com.google.Chrome.plist"
+        [ -f "$f" ] || continue
+        if /usr/bin/python3 -c 'import plistlib,sys
+d=plistlib.load(open(sys.argv[1],"rb")); sys.exit(0 if set(d)=={"URLBlocklist"} else 1)' "$f" 2>/dev/null; then
+            rm -f "$f"
+        fi
+    done
     for uid in ${target_uid:-} ${stale_uid:-}; do
         [ "$uid" != 0 ] && [ "$uid" != "${done_uid:-}" ] || continue
         launchctl asuser "$uid" sudo -n -H -u "#$uid" defaults write com.google.Chrome URLBlocklist -array 2>/dev/null || true

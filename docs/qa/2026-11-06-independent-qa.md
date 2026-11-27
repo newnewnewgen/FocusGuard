@@ -348,3 +348,22 @@ Build 14, same day: pages reordered to Unlock modes → Make a block list → Ma
 target frame before the inserted row had pushed the add row down; `move` now waits 150 ms for
 layout, re-reads the frame after the glide and corrects if it moved, and the script pauses
 0.4 s after each insertion.
+
+## Chrome: pages sometimes opened during a window (0.7.2)
+
+2026-11-27: Newgen reported the extension's options page "sometimes opens" while a window is
+active. Both policy domains held the right patterns and the daemon wrote them within a second
+of each edit, so the write path was not the cause. Chromium source (`policy_loader_mac.mm`,
+`async_policy_loader.cc`, read 2026-11-27): `PolicyLoaderMac` reloads policy on a 15-minute
+timer (`kReloadInterval`), and otherwise only ~5 s (`kSettleInterval`) after the one file it
+watches changes, `/Library/Managed Preferences/<login>/com.google.Chrome.plist`. FocusGuard wrote
+neither that file nor anything else Chrome watches, so a window start reached Chrome anywhere
+between 0 and 15 minutes later. The 2026-11-11 probe's "picked up within 15 s" was one lucky
+sample. Fix: `apply` also writes the patterns to that file (created when absent, rewritten when
+it holds exactly our one key, left alone and logged once when anything else is in it: an MDM's),
+and `clear` removes it when it is ours. Either change makes Chrome reload within seconds and
+read the domains. The uninstall script removes the file when it is ours. Needs the 0.7.2 daemon
+(password). Live check pending: after the update, with a window active,
+`plutil -p "/Library/Managed Preferences/newgen/com.google.Chrome.plist"` shows the patterns and
+the options page is blocked within ~10 s of a list edit; at window end it is gone and the page
+loads within ~10 s.
