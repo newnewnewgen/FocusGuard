@@ -366,3 +366,12 @@ read the domains. The uninstall script removes the file when it is ours. Needs t
 (password). Live check 2026-11-27 16:54–17:00: the 0.7.2 daemon wrote the file on its first
 tick (`plutil -p` shows the two patterns), and Newgen confirmed the extension's options page is
 blocked. Window-end removal of the file is not yet observed live.
+
+## Chrome stayed blocked after the window was turned off (0.7.3)
+
+2026-11-27 16:54:41: the 0.7.2 daemon emptied both domains and deleted the trigger file when
+Newgen switched the window off; Newgen reported the options page still blocked a minute later.
+Unknown whether Chrome missed the deletion or the tab was the stale interstitial. 0.7.3 removes
+the ambiguity: `clear` writes an empty list into the trigger file instead of deleting it, the
+same written-value-not-removal rule the two domains already follow. Live check pending: turn the
+window off, then click the extension's toolbar button again (a fresh load, not the old tab).

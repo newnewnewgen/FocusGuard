@@ -54,7 +54,7 @@ public protocol ChromePolicyWriter {
     /// success, otherwise a short reason for the status line.
     func apply(patterns: [String]) -> String?
     /// Leave the key holding an empty list in both domains (Chrome reloads on a written value
-    /// and ignores a removed key), remove the watched file so Chrome reloads now, and remove
+    /// and ignores a removed key), empty the watched file so Chrome reloads now, and remove
     /// the record. nil on success.
     func clear() -> String?
     /// For the status line only: nothing is skipped when Chrome is absent.

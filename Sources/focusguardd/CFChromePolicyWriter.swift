@@ -43,11 +43,12 @@ import SystemConfiguration
 /// watches changes: `/Library/Managed Preferences/<login>/com.google.Chrome.plist` (the MCX
 /// path; `GetManagedPolicyPath` in `policy_loader_mac.mm`). Neither domain above is that file, so
 /// a window that started at 22:00 could reach Chrome any time before 22:15, and pages opened in
-/// between loaded. So every apply also writes the patterns to that file and every clear removes
+/// between loaded. So every apply also writes the patterns to that file and every clear empties
 /// it: a change there makes Chrome reload within seconds and read whatever the domains hold. The
 /// file is only ever written when it is absent or holds exactly our one key; a file with any
 /// other content belongs to an MDM and is left alone (logged once, Chrome then falls back to its
-/// 15-minute timer). The uninstall script removes a file that is ours.
+/// 15-minute timer). Clearing writes an empty list into it rather than deleting it, for the same
+/// reason the domains get an empty list. The uninstall script removes a file that is ours.
 ///
 /// The ownership record `Paths.chromePolicy` holds the patterns last written and the uid whose
 /// domain mirrors them, so a restarted daemon knows the key is its own to update or remove, and
@@ -190,7 +191,7 @@ struct CFChromePolicyWriter: ChromePolicyWriter {
         if case .record(let record) = Self.loadRecord(), let name = record.name { logins.append(name) }
         if let console = Self.consoleUser(), !logins.contains(console.name) { logins.append(console.name) }
         for login in logins {
-            if let reason = removeManagedTrigger(login: login) { return reason }
+            if let reason = writeManagedTrigger([], login: login, onlyIfOurs: true) { return reason }
         }
         if unlink(Paths.chromePolicy) != 0, errno != ENOENT { return "could not remove \(Paths.chromePolicy)" }
         return nil
@@ -224,10 +225,15 @@ struct CFChromePolicyWriter: ChromePolicyWriter {
     private static var managedForeignLogged = false
 
     /// Writes the patterns to the watched file when it is absent or ours. A foreign file is left
-    /// alone and nil is returned: the domains are in place, Chrome just takes longer.
-    private func writeManagedTrigger(_ patterns: [String], login: String) -> String? {
+    /// alone and nil is returned: the domains are in place, Chrome just takes longer. `clear`
+    /// passes an empty list and `onlyIfOurs`: a written value is the one change Chrome has been
+    /// seen to react to (header), so the file is emptied, not deleted, and an absent file is
+    /// left absent. The uninstall script removes it.
+    private func writeManagedTrigger(_ patterns: [String], login: String, onlyIfOurs: Bool = false) -> String? {
         let path = Self.managedPlistPath(login: login)
-        switch Self.managedFile(at: path) {
+        let state = Self.managedFile(at: path)
+        if onlyIfOurs, case .absent = state { return nil }
+        switch state {
         case .foreign:
             Self.managedLock.lock(); defer { Self.managedLock.unlock() }
             if !Self.managedForeignLogged {
@@ -249,14 +255,6 @@ struct CFChromePolicyWriter: ChromePolicyWriter {
             }
             return nil
         }
-    }
-
-    /// Removes the watched file when it is ours. Removal is itself the change Chrome notices.
-    private func removeManagedTrigger(login: String) -> String? {
-        let path = Self.managedPlistPath(login: login)
-        guard case .ours = Self.managedFile(at: path) else { return nil }
-        if unlink(path) != 0, errno != ENOENT { return "could not remove \(path)" }
-        return nil
     }
 
     /// `/Applications/Google Chrome.app` or the console user's `~/Applications/Google Chrome.app`
