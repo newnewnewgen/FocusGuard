@@ -50,26 +50,26 @@ struct OnboardingTour: View {
 
     private var title: String {
         switch page {
-        case 0: return "Make a block list"
-        case 1: return "Make a schedule"
-        default: return "Unlock modes"
+        case 0: return "Unlock modes"
+        case 1: return "Make a block list"
+        default: return "Make a schedule"
         }
     }
 
     private var text: String {
         switch page {
-        case 0: return "In Block Lists, click + and give the list a name. Add the sites and apps you want blocked."
-        case 1: return "In Schedule, click the dashed row to add a window. Pick the days and hours, tick the list it blocks, and turn the switch on."
-        default: return "Security → Unlock mode sets how hard it is to give yourself more access while a window is active."
+        case 0: return "Security → Unlock mode sets how hard it is to give yourself more access while a window is active."
+        case 1: return "In Block Lists, click + and give the list a name. Add the sites and apps you want blocked."
+        default: return "In Schedule, click the dashed row to add a window. Pick the days and hours, tick the list it blocks, and turn the switch on."
         }
     }
 
     /// `.id(page)` so each page's demo starts from its first frame.
     @ViewBuilder private var demo: some View {
         switch page {
-        case 0: BlockListDemo().id(0)
-        case 1: ScheduleDemo().id(1)
-        default: UnlockModeDemo().id(2)
+        case 0: UnlockModeDemo().id(0)
+        case 1: BlockListDemo().id(1)
+        default: ScheduleDemo().id(2)
         }
     }
 }
@@ -100,12 +100,23 @@ final class DemoCursor {
     /// Move to a point inside a target (its centre by default). Waits briefly for a target that
     /// has only just been added to the view tree to get a frame.
     func move(to id: String, at unit: UnitPoint = .center, offset: CGSize = .zero, duration: Double = 0.55) async {
+        // A state change just before this call (a row added above the target) moves the target
+        // only on the next layout pass, so give layout a moment before reading the frame…
+        try? await Task.sleep(for: .milliseconds(150))
         var waited = 0
         while targets[id] == nil, waited < 20 { try? await Task.sleep(for: .milliseconds(50)); waited += 1 }
         guard let f = targets[id] else { return }
-        let to = CGPoint(x: f.minX + f.width * unit.x + offset.width, y: f.minY + f.height * unit.y + offset.height)
-        withAnimation(.easeInOut(duration: duration)) { point = to }
+        withAnimation(.easeInOut(duration: duration)) { point = Self.point(in: f, at: unit, offset: offset) }
         try? await Task.sleep(for: .seconds(duration + 0.12))
+        // …and re-read it at the end: an animated insertion can still be settling when we start.
+        if let f2 = targets[id], f2 != f {
+            withAnimation(.easeInOut(duration: 0.2)) { point = Self.point(in: f2, at: unit, offset: offset) }
+            try? await Task.sleep(for: .milliseconds(280))
+        }
+    }
+
+    private static func point(in f: CGRect, at unit: UnitPoint, offset: CGSize) -> CGPoint {
+        CGPoint(x: f.minX + f.width * unit.x + offset.width, y: f.minY + f.height * unit.y + offset.height)
     }
 
     func click() async {
@@ -181,7 +192,7 @@ private struct CursorView: View {
     }
 }
 
-// MARK: - Page 1: block list
+// MARK: - Page 2: block list
 
 private struct BlockListDemo: View {
     @State private var cursor = DemoCursor()
@@ -254,13 +265,14 @@ private struct BlockListDemo: View {
                 await cursor.move(to: "siteRow", at: .trailing, offset: CGSize(width: -22, height: 0), duration: 0.4)
                 await cursor.click()
                 withAnimation { sites.append(s); site = "" }
+                await cursor.pause(0.4)   // the new row pushes the add row down; let it land
             }
             await cursor.pause(2)
         }
     }
 }
 
-// MARK: - Page 2: schedule
+// MARK: - Page 3: schedule
 
 private struct ScheduleDemo: View {
     @State private var cursor = DemoCursor()
@@ -339,7 +351,7 @@ private struct ScheduleDemo: View {
     }
 }
 
-// MARK: - Page 3: unlock modes
+// MARK: - Page 1: unlock modes
 
 private struct UnlockModeDemo: View {
     @State private var cursor = DemoCursor()

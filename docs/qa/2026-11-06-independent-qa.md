@@ -342,3 +342,9 @@ type Evenings, set 21:00–23:00, flip the switch. Unlock modes: cursor steps th
 picker through Friction (compact `CaptchaText` card) and Impossible (`RemoveButton(locked:)`,
 `ProtectionBadge`) and back. A Demo badge with a replay button sits top-right. 313 tests pass;
 installed on this Mac with `tour.seen` reset. Visual check of the three loops: Newgen.
+
+Build 14, same day: pages reordered to Unlock modes → Make a block list → Make a schedule
+(Newgen). The block-list cursor missed the add row on the second site because `move` read the
+target frame before the inserted row had pushed the add row down; `move` now waits 150 ms for
+layout, re-reads the frame after the glide and corrects if it moved, and the script pauses
+0.4 s after each insertion.
