@@ -87,7 +87,7 @@ struct SetupSheet: View {
 }
 
 /// One line of the Setup sheet: a check or an empty circle, the title and detail, and the
-/// action on the right. Also drawn by the onboarding tour's first page.
+/// action on the right.
 struct SetupRow<Action: View>: View {
     let done: Bool
     let title: String

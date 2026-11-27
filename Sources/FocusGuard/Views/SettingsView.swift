@@ -22,9 +22,10 @@ struct SettingsView: View {
         }
         // The window opens at launch until protection is installed (`FocusGuardApp.settingsWindow`);
         // this is what turns that launch into the Setup sheet.
-        .sheet(isPresented: $model.setupSheetPresented) { SetupSheet() }
-        // The tour comes first on a fresh install. Done (or Skip) lands on the Setup sheet when
-        // the blocker still needs attention, otherwise on Block Lists, the next thing to do.
+        // On a fresh install the Setup sheet is step one; the tour follows once it is gone.
+        .sheet(isPresented: $model.setupSheetPresented, onDismiss: { if !tourSeen { model.tourPresented = true } }) { SetupSheet() }
+        // Done (or Skip) lands on the Setup sheet when the blocker still needs attention,
+        // otherwise on Block Lists, the next thing to do.
         .sheet(isPresented: $model.tourPresented, onDismiss: finishTour) {
             OnboardingTour { model.tourPresented = false }
         }
@@ -35,7 +36,9 @@ struct SettingsView: View {
         }
         .onAppear {
             FocusGuardApp.bringSettingsToFront()
-            if tourSeen { model.presentSetupIfNeeded() } else { model.tourPresented = true }
+            model.presentSetupIfNeeded()
+            // Already installed and never toured: nothing to set up, so the tour comes straight up.
+            if !tourSeen, !model.setupSheetPresented { model.tourPresented = true }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in model.presentSetupIfNeeded() }
         // A second `open focusguard://settings` (Spotlight, Dock, Terminal) lands here when the

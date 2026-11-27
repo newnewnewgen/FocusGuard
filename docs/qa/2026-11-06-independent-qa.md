@@ -320,10 +320,12 @@ window-end step of the scripted run is still owed.
 
 ## Onboarding tour (0.8.0 app, daemon unchanged at 0.7.1)
 
-2026-11-27: `OnboardingTour` sheet, three pages (set up the blocker, make a block list, make a
-schedule), each a hit-test-free preview built from the real views (`SetupRow`, `AddRow`,
-`GhostWindowRow`, the window-row controls). Shown when the settings window opens and
-`tour.seen` (UserDefaults) is unset; `presentSetupIfNeeded` waits while it is up. Done or Skip
+2026-11-27: `OnboardingTour` sheet, two pages (make a block list, make a schedule), each a
+hit-test-free preview built from the real views (`AddRow`, `GhostWindowRow`, the window-row
+controls). Step one is the real Setup sheet: on first open it shows as usual, and the tour is
+presented from its `onDismiss` while `tour.seen` (UserDefaults) is unset (straight away when
+nothing needs setting up). `presentSetupIfNeeded` waits while the tour is up. Newgen asked for
+this order after seeing a first version whose page 1 was a picture of the Setup sheet. Done or Skip
 sets the flag, then lands on the Setup sheet if the blocker needs attention, otherwise selects
 Block Lists. Reopen from Security → App → "Show the tour…". Checked: 313 tests pass, release
 build, app relaunched on this Mac with the flag unset. Live look at the three pages: Newgen.

@@ -1,14 +1,14 @@
 import FocusGuardCore
 import SwiftUI
 
-/// The one-time tour: shown the first time the settings window opens, and again from
-/// Security → App → "Show the tour…". Three pages, each a short instruction over a live,
-/// non-interactive preview built from the real controls, so the pictures never drift from the
-/// window they describe.
+/// The one-time tour: shown once the first-open Setup sheet has gone (the real install is step
+/// one), and again from Security → App → "Show the tour…". Two pages, each a short instruction
+/// over a live, non-interactive preview built from the real controls, so the pictures never
+/// drift from the window they describe.
 enum Tour {
     /// UserDefaults: set once the tour has been finished or skipped.
     static let seenKey = "tour.seen"
-    static let pageCount = 3
+    static let pageCount = 2
 }
 
 struct OnboardingTour: View {
@@ -20,10 +20,7 @@ struct OnboardingTour: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("\(page + 1).").font(.headline).foregroundStyle(.secondary)
-                Text(title).font(.headline)
-            }
+            Text(title).font(.headline)
             Text(text).fixedSize(horizontal: false, vertical: true)
             TourPreview { preview }
                 .frame(height: 230)
@@ -53,27 +50,17 @@ struct OnboardingTour: View {
     }
 
     private var title: String {
-        switch page {
-        case 0: return "Set up the background blocker"
-        case 1: return "Make a block list"
-        default: return "Make a schedule"
-        }
+        page == 0 ? "Make a block list" : "Make a schedule"
     }
 
     private var text: String {
-        switch page {
-        case 0: return "Click Install… and type your Mac password once. The blocker runs in the background, so sites and apps stay blocked when this app is closed."
-        case 1: return "In Block Lists, click + and give the list a name. Add the sites and apps you want blocked."
-        default: return "In Schedule, click the dashed row to add a window. Pick the days and hours, tick the list it blocks, and turn the switch on."
-        }
+        page == 0
+            ? "In Block Lists, click + and give the list a name. Add the sites and apps you want blocked."
+            : "In Schedule, click the dashed row to add a window. Pick the days and hours, tick the list it blocks, and turn the switch on."
     }
 
     @ViewBuilder private var preview: some View {
-        switch page {
-        case 0: SetupPreview()
-        case 1: BlockListPreview()
-        default: SchedulePreview()
-        }
+        if page == 0 { BlockListPreview() } else { SchedulePreview() }
     }
 }
 
@@ -90,26 +77,7 @@ private struct TourPreview<Content: View>: View {
     }
 }
 
-/// Page 1: the Setup sheet as it looks before the blocker is installed.
-private struct SetupPreview: View {
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Set up FocusGuard").font(.headline)
-            SetupRow(done: false, title: SetupNeed.Reason.notInstalled.title,
-                     detail: "The blocker keeps working even when this app is closed. Asks for your password once.") {
-                Button("Install…") {}.buttonStyle(.borderedProminent)
-            }
-            HStack {
-                Spacer()
-                Button("Not now") {}
-                Button("Done") {}.disabled(true)
-            }
-        }
-        .padding(20)
-    }
-}
-
-/// Page 2: Block Lists with one list and two sites.
+/// Block Lists with one list and two sites.
 private struct BlockListPreview: View {
     var body: some View {
         HStack(spacing: 0) {
@@ -147,7 +115,7 @@ private struct BlockListPreview: View {
     }
 }
 
-/// Page 3: one schedule window, filled in, over the dashed row that adds the next one.
+/// One schedule window, filled in, over the dashed row that adds the next one.
 private struct SchedulePreview: View {
     private static let weekdays: Set<Weekday> = [.mon, .tue, .wed, .thu, .fri]
 

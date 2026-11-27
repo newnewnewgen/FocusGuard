@@ -21,18 +21,18 @@ Apple Developer account, negligible battery cost. Design:
     ditto build/FocusGuard.app /Applications/FocusGuard.app
     open /Applications/FocusGuard.app
 
-The first time the window opens, a three-page **tour** shows how to get started: install the
-background blocker, make a block list, make a schedule. Each page is a live picture of the
-real controls. **Done** or **Skip** closes it. The tour shows once. **Security → App → Show the
-tour…** opens it again.
-
-The window then opens with the **Setup** sheet. Click **Install protection…** and type your password
+The window opens with the **Setup** sheet. Click **Install protection…** and type your password
 once: that installs the daemon as root-owned files (`/Library/PrivilegedHelperTools/` and
 `/Library/LaunchDaemons/`) and adds FocusGuard to your login items. The sheet closes by itself
 once the blocker is green; **Security → Setup…** brings it back. The login-item and Dock
 switches live under **Security → App**. **Not now** closes it without installing: Security then shows one orange row,
 and the sheet only reopens on its own when something changes or the app is relaunched. Ad-hoc
 signed; requires macOS 15.
+
+When the Setup sheet closes for the first time, a two-page **tour** shows the next steps: make
+a block list, make a schedule. Each page is a live picture of the real controls. **Done** or
+**Skip** closes it and opens Block Lists. The tour shows once. **Security → App → Show the
+tour…** opens it again.
 
 After rebuilding, `ditto` the new bundle over the old one and reopen the app. If the daemon
 changed, the Setup sheet opens by itself with **Background blocker needs updating** and an
