@@ -363,7 +363,6 @@ sample. Fix: `apply` also writes the patterns to that file (created when absent,
 it holds exactly our one key, left alone and logged once when anything else is in it: an MDM's),
 and `clear` removes it when it is ours. Either change makes Chrome reload within seconds and
 read the domains. The uninstall script removes the file when it is ours. Needs the 0.7.2 daemon
-(password). Live check pending: after the update, with a window active,
-`plutil -p "/Library/Managed Preferences/newgen/com.google.Chrome.plist"` shows the patterns and
-the options page is blocked within ~10 s of a list edit; at window end it is gone and the page
-loads within ~10 s.
+(password). Live check 2026-11-27 16:54–17:00: the 0.7.2 daemon wrote the file on its first
+tick (`plutil -p` shows the two patterns), and Newgen confirmed the extension's options page is
+blocked. Window-end removal of the file is not yet observed live.
