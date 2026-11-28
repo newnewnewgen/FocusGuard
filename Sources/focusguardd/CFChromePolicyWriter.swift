@@ -38,17 +38,16 @@ import SystemConfiguration
 /// descriptor is a regular file of that uid under 1 MiB, and reads at most that. Anything else is
 /// "cannot tell", which counts as present: a planted file never causes a write.
 ///
-/// **Why Chrome sometimes took minutes to notice (fixed 0.7.2).** Chrome's `PolicyLoaderMac`
-/// re-reads CFPreferences on a 15-minute timer, and otherwise only ~5 s after the one file it
-/// watches changes: `/Library/Managed Preferences/<login>/com.google.Chrome.plist` (the MCX
-/// path; `GetManagedPolicyPath` in `policy_loader_mac.mm`). Neither domain above is that file, so
-/// a window that started at 22:00 could reach Chrome any time before 22:15, and pages opened in
-/// between loaded. So every apply also writes the patterns to that file and every clear empties
-/// it: a change there makes Chrome reload within seconds and read whatever the domains hold. The
-/// file is only ever written when it is absent or holds exactly our one key; a file with any
-/// other content belongs to an MDM and is left alone (logged once, Chrome then falls back to its
-/// 15-minute timer). Clearing writes an empty list into it rather than deleting it, for the same
-/// reason the domains get an empty list. The uninstall script removes a file that is ours.
+/// **Why Chrome took minutes to notice, and stayed blocked (0.7.2–0.7.4).** Chrome's
+/// `PolicyLoaderMac` re-reads CFPreferences on a 15-minute timer, and otherwise only ~5 s after
+/// the one file it watches changes: `/Library/Managed Preferences/<login>/com.google.Chrome.plist`.
+/// Neither domain above is that file, so a window start reached Chrome any time before 22:15.
+/// Every apply and clear therefore rewrites that file (`ChromeReloadTrigger`) so Chrome reloads
+/// within seconds. The file carries no policy: cfprefsd loads a Managed Preferences file once and
+/// ignores its later rewrite or deletion, so the `URLBlocklist` 0.7.2 put there stuck, forced,
+/// after the window ended (seen live 2026-11-27, cleared only by restarting cfprefsd). The file
+/// is only ever written when it is absent or ours (`ChromeReloadTrigger.isOurs`); anything else
+/// belongs to an MDM and is left alone (logged once; Chrome then waits for its timer).
 ///
 /// The ownership record `Paths.chromePolicy` holds the patterns last written and the uid whose
 /// domain mirrors them, so a restarted daemon knows the key is its own to update or remove, and
@@ -146,7 +145,7 @@ struct CFChromePolicyWriter: ChromePolicyWriter {
             return "CFPreferencesSynchronize failed for the system domain"
         }
         if Self.alsoWritesUserDomain, let console, let reason = importUserDomain(patterns, uid: console.uid) { return reason }
-        if let console, let reason = writeManagedTrigger(patterns, login: console.name) { return reason }
+        if let console, let reason = touchReloadTrigger(login: console.name) { return reason }
         var stale: uid_t?
         for uid in others {
             guard let reason = importUserDomain([], uid: uid) else { continue }
@@ -191,19 +190,13 @@ struct CFChromePolicyWriter: ChromePolicyWriter {
         if case .record(let record) = Self.loadRecord(), let name = record.name { logins.append(name) }
         if let console = Self.consoleUser(), !logins.contains(console.name) { logins.append(console.name) }
         for login in logins {
-            if let reason = writeManagedTrigger([], login: login, onlyIfOurs: true) { return reason }
+            if let reason = touchReloadTrigger(login: login) { return reason }
         }
         if unlink(Paths.chromePolicy) != 0, errno != ENOENT { return "could not remove \(Paths.chromePolicy)" }
         return nil
     }
 
-    // MARK: Managed Preferences trigger
-
-    /// The file Chrome watches (header). `login` is the console user's short name, which is what
-    /// Chrome's `getlogin()` gives for a process the user started.
-    static func managedPlistPath(login: String) -> String {
-        "/Library/Managed Preferences/\(login)/\(domain as String).plist"
-    }
+    // MARK: Reload trigger
 
     private enum ManagedFile {
         case absent
@@ -211,29 +204,21 @@ struct CFChromePolicyWriter: ChromePolicyWriter {
         case foreign
     }
 
-    /// Ours means a plist dictionary whose only key is `URLBlocklist`: what we write and nothing
-    /// an MDM would produce. Unreadable or any other shape is foreign.
     private static func managedFile(at path: String) -> ManagedFile {
         guard FileManager.default.fileExists(atPath: path) else { return .absent }
-        guard let data = FileManager.default.contents(atPath: path),
-              let plist = (try? PropertyListSerialization.propertyList(from: data, format: nil)) as? [String: Any],
-              Set(plist.keys) == [key as String] else { return .foreign }
+        guard let data = FileManager.default.contents(atPath: path), ChromeReloadTrigger.isOurs(data) else { return .foreign }
         return .ours
     }
 
     private static let managedLock = NSLock()
     private static var managedForeignLogged = false
 
-    /// Writes the patterns to the watched file when it is absent or ours. A foreign file is left
-    /// alone and nil is returned: the domains are in place, Chrome just takes longer. `clear`
-    /// passes an empty list and `onlyIfOurs`: a written value is the one change Chrome has been
-    /// seen to react to (header), so the file is emptied, not deleted, and an absent file is
-    /// left absent. The uninstall script removes it.
-    private func writeManagedTrigger(_ patterns: [String], login: String, onlyIfOurs: Bool = false) -> String? {
-        let path = Self.managedPlistPath(login: login)
-        let state = Self.managedFile(at: path)
-        if onlyIfOurs, case .absent = state { return nil }
-        switch state {
+    /// Rewrites the file Chrome watches (header) with a fresh timestamp, creating it and its
+    /// directory when absent. A foreign file is left alone and nil is returned: the domains are
+    /// in place, Chrome just takes up to 15 minutes.
+    private func touchReloadTrigger(login: String) -> String? {
+        let path = ChromeReloadTrigger.path(login: login)
+        switch Self.managedFile(at: path) {
         case .foreign:
             Self.managedLock.lock(); defer { Self.managedLock.unlock() }
             if !Self.managedForeignLogged {
@@ -249,8 +234,7 @@ struct CFChromePolicyWriter: ChromePolicyWriter {
                     return "could not create \(dir)"
                 }
             }
-            guard let plist = try? ChromeUserImport.plistData(patterns: patterns),
-                  ConfigFile.writeRootFile(path, plist, mode: 0o644) else {
+            guard let plist = try? ChromeReloadTrigger.plistData(), ConfigFile.writeRootFile(path, plist, mode: 0o644) else {
                 return "could not write \(path)"
             }
             return nil

@@ -138,8 +138,11 @@ Chrome re-reads its policy on a 15-minute timer, and otherwise only when the fil
 places. The system copy in `/Library/Preferences/com.google.Chrome.plist` (root-only to change)
 is the durable one. A copy in your own Chrome preferences
 (`~/Library/Preferences/com.google.Chrome.plist`, written as you) is the one Chrome reads first.
-The Managed Preferences file is the trigger: it gets the patterns at window start and an empty
-list at window end, and Chrome reloads within about 5 s of either write. If that file already holds something else
+The Managed Preferences file is only a trigger: it holds one timestamp key and no policy, and
+the daemon rewrites it at window start and at window end, so Chrome reloads within about 5 s of
+either and reads the two copies. It holds no policy on purpose: cfprefsd loads a Managed
+Preferences file once and ignores later changes, so a value placed there would stay in force
+until cfprefsd restarted. If that file already holds something else
 (an MDM profile), the daemon leaves it alone and Chrome uses its 15-minute timer.
 At window end the two copies get an empty list, not a deleted key (an empty `URLBlocklist` is
 what a clean state looks like). You can delete or empty your copy without a password; the daemon

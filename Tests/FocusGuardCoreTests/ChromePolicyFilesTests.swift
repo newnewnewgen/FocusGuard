@@ -164,3 +164,27 @@ final class ChromePolicyFilesTests: XCTestCase {
         XCTAssertNil(backoff.heldReason(now: t0.addingTimeInterval(31)))
     }
 }
+
+final class ChromeReloadTriggerTests: XCTestCase {
+    func testTriggerHoldsOnlyItsKeyAndChangesPerWrite() throws {
+        let a = try ChromeReloadTrigger.plistData(now: Date(timeIntervalSince1970: 1))
+        let b = try ChromeReloadTrigger.plistData(now: Date(timeIntervalSince1970: 2))
+        XCTAssertNotEqual(a, b)
+        let plist = try XCTUnwrap(PropertyListSerialization.propertyList(from: a, format: nil) as? [String: Any])
+        XCTAssertEqual(Set(plist.keys), [ChromeReloadTrigger.key])
+        XCTAssertNil(plist[ChromeUserImport.key], "the trigger never carries a policy value: cfprefsd would cache it forever")
+        XCTAssertTrue(ChromeReloadTrigger.isOurs(a))
+    }
+
+    func testOldBlocklistOnlyFileIsOursAndAnythingElseIsForeign() throws {
+        let old = try ChromeUserImport.plistData(patterns: ["chrome://extensions"])
+        XCTAssertTrue(ChromeReloadTrigger.isOurs(old))
+        let mdm = try PropertyListSerialization.data(fromPropertyList: ["URLBlocklist": ["x.com"], "HomepageLocation": "https://corp"], format: .xml, options: 0)
+        XCTAssertFalse(ChromeReloadTrigger.isOurs(mdm))
+        XCTAssertFalse(ChromeReloadTrigger.isOurs(Data("not a plist".utf8)))
+    }
+
+    func testPathIsChromesManagedPolicyPath() {
+        XCTAssertEqual(ChromeReloadTrigger.path(login: "newgen"), "/Library/Managed Preferences/newgen/com.google.Chrome.plist")
+    }
+}

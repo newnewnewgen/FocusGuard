@@ -49,12 +49,12 @@ public protocol ChromePolicyWriter {
     /// Called every tick while patterns are active; the daemon's implementation makes an
     /// unchanged file cost one `stat`.
     func userCopyPresent() -> Bool
-    /// Make the key equal `patterns` (never empty) and update the record, and touch the file
-    /// Chrome watches so it reloads within seconds rather than on its 15-minute timer. nil on
+    /// Make the key equal `patterns` (never empty) and update the record, and rewrite the
+    /// trigger file Chrome watches so it reloads within seconds rather than on its 15-minute timer. nil on
     /// success, otherwise a short reason for the status line.
     func apply(patterns: [String]) -> String?
     /// Leave the key holding an empty list in both domains (Chrome reloads on a written value
-    /// and ignores a removed key), empty the watched file so Chrome reloads now, and remove
+    /// and ignores a removed key), rewrite the trigger file so Chrome reloads now, and remove
     /// the record. nil on success.
     func clear() -> String?
     /// For the status line only: nothing is skipped when Chrome is absent.

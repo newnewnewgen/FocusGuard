@@ -53,6 +53,35 @@ public enum ChromeUserImport {
     }
 }
 
+/// The file Chrome watches for policy changes, `/Library/Managed Preferences/<login>/com.google.Chrome.plist`
+/// (chrome pages: `PolicyLoaderMac::GetManagedPolicyPath`). Chrome re-reads CFPreferences on a
+/// 15-minute timer and otherwise only ~5 s after this file changes. The file never carries a
+/// policy value: cfprefsd loads a Managed Preferences file once and ignores later rewrites and
+/// deletions, so a `URLBlocklist` placed here would stick, forced, until cfprefsd restarted
+/// (seen live 2026-11-27). It holds one dummy key whose value changes on every write, which is
+/// enough to fire Chrome's watcher; Chrome then reads the system and user domains.
+public enum ChromeReloadTrigger {
+    public static let key = "FocusGuardReloadTrigger"
+    /// Keys a file of ours may hold: the trigger key, or the `URLBlocklist` that 0.7.2–0.7.3 put
+    /// here before the cfprefsd caching was understood.
+    static let ownKeySets: [Set<String>] = [[key], [ChromeUserImport.key]]
+
+    public static func path(login: String) -> String {
+        "/Library/Managed Preferences/\(login)/com.google.Chrome.plist"
+    }
+
+    public static func plistData(now: Date = Date()) throws -> Data {
+        try PropertyListSerialization.data(fromPropertyList: [key: now.timeIntervalSince1970], format: .xml, options: 0)
+    }
+
+    /// Whether a file holds only what FocusGuard writes here. A file with any other key is an
+    /// MDM's and is never touched.
+    public static func isOurs(_ data: Data) -> Bool {
+        guard let plist = (try? PropertyListSerialization.propertyList(from: data, format: nil)) as? [String: Any] else { return false }
+        return ownKeySets.contains(Set(plist.keys))
+    }
+}
+
 /// A root process reading a file the user controls. `FileManager.contents(atPath:)` would follow
 /// a symlink anywhere and block forever on a FIFO; this opens without following, checks what it
 /// got on the descriptor it holds, and reads at most the size it saw.

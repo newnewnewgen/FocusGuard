@@ -375,3 +375,18 @@ Unknown whether Chrome missed the deletion or the tab was the stale interstitial
 the ambiguity: `clear` writes an empty list into the trigger file instead of deleting it, the
 same written-value-not-removal rule the two domains already follow. Live check pending: turn the
 window off, then click the extension's toolbar button again (a fresh load, not the old tab).
+
+## cfprefsd caches Managed Preferences forever (0.7.4)
+
+2026-11-27 16:58, 0.7.3 daemon, window off, both domains empty, trigger file holding an empty
+`URLBlocklist`: `CFPreferencesCopyAppValue("URLBlocklist", "com.google.Chrome")` as newgen still
+returned the two patterns with `AppValueIsForced == true`. Toggling the window on and off again
+through config.json changed the file (patterns, then `[]`) and the value did not move; posting
+`com.apple.MCX._managementStatusChangedForDomains` and `com.apple.ManagedClient.preferences.changed`
+did nothing either. So cfprefsd reads a Managed Preferences file once and never again, and a
+policy written there is stuck, forced, until cfprefsd restarts. That is why Chrome stayed blocked
+after the window was turned off. 0.7.4: the file carries a single `FocusGuardReloadTrigger`
+timestamp and never a policy (`ChromeReloadTrigger`, tested), rewritten on every apply and clear
+so Chrome's watcher still fires; Chrome then reads the system and user domains, which cfprefsd
+tracks live. One-time cleanup on this Mac: `sudo killall cfprefsd` to drop the cached value.
+Live check pending: window off → options page loads within ~10 s; window on → blocked within ~10 s.
